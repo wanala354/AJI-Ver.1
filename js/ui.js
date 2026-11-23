@@ -1257,11 +1257,27 @@
       document.getElementById("filter-search").addEventListener("input", () => { currentPage = 1; filterJamaahTable(); });
       document.getElementById("filter-kelompok").addEventListener("change", () => { currentPage = 1; filterJamaahTable(); });
       document.getElementById("filter-dapuan").addEventListener("change", () => { currentPage = 1; filterJamaahTable(); });
+      const filterPernikahanEl = document.getElementById("filter-pernikahan");
+      if (filterPernikahanEl) filterPernikahanEl.addEventListener("change", () => { currentPage = 1; filterJamaahTable(); });
       document.getElementById("filter-peramutan").addEventListener("change", () => { currentPage = 1; filterJamaahTable(); });
       document.getElementById("filter-ekonomi").addEventListener("change", () => { currentPage = 1; filterJamaahTable(); });
       document.getElementById("filter-kelancaran").addEventListener("change", () => { currentPage = 1; filterJamaahTable(); });
       const filterStatusEl = document.getElementById("filter-status-keaktifan");
       if (filterStatusEl) filterStatusEl.addEventListener("change", () => { currentPage = 1; filterJamaahTable(); });
+
+      // Jamaah export and print buttons
+      const btnExportExcel = document.getElementById("btn-export-jamaah-excel");
+      if (btnExportExcel) {
+        btnExportExcel.addEventListener("click", () => {
+          if (typeof exportJamaahExcel === 'function') exportJamaahExcel();
+        });
+      }
+      const btnPrintPdf = document.getElementById("btn-print-jamaah-pdf");
+      if (btnPrintPdf) {
+        btnPrintPdf.addEventListener("click", () => {
+          if (typeof printJamaahPDF === 'function') printJamaahPDF();
+        });
+      }
       
       document.getElementById("btn-reset-filters").addEventListener("click", () => {
         document.getElementById("filter-search").value = "";
@@ -1276,6 +1292,7 @@
         }
         
         document.getElementById("filter-dapuan").value = "";
+        if (filterPernikahanEl) filterPernikahanEl.value = "";
         document.getElementById("filter-peramutan").value = "";
         document.getElementById("filter-ekonomi").value = "";
         document.getElementById("filter-kelancaran").value = "";

@@ -2888,4 +2888,63 @@ body.light-theme .badge-generus-gum {
   }
 }
 
+/* ----------------------------------------------------
+   @MEDIA PRINT STYLING FOR DATA MASTER JAMAAH
+   ---------------------------------------------------- */
+#jamaah-print-container {
+  display: none;
+}
+
+@media print {
+  body.printing-jamaah #app-container,
+  body.printing-jamaah .app-container {
+    display: none !important;
+  }
+
+  body.printing-jamaah #jamaah-print-container {
+    display: block !important;
+    position: static !important;
+    left: 0;
+    top: 0;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 10px !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+    visibility: visible !important;
+  }
+
+  body.printing-jamaah #jamaah-print-container * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body.printing-jamaah #jamaah-print-container table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    font-size: 8pt !important;
+    page-break-inside: auto;
+  }
+
+  body.printing-jamaah #jamaah-print-container tr {
+    page-break-inside: avoid;
+    page-break-after: auto;
+  }
+
+  body.printing-jamaah #jamaah-print-container th {
+    background-color: #f1f5f9 !important;
+    color: #111827 !important;
+    border: 1px solid #cbd5e1 !important;
+    padding: 6px 4px !important;
+    font-weight: bold !important;
+  }
+
+  body.printing-jamaah #jamaah-print-container td {
+    border: 1px solid #cbd5e1 !important;
+    padding: 4px 4px !important;
+    color: #111827 !important;
+  }
+}
+
+
 

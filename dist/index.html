@@ -29,7 +29,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.38.4"></script>
 
   <!-- Embedded Stylesheet -->
-  <link rel="stylesheet" crossorigin href="./assets/index-Drwslxa2.css">
+  <link rel="stylesheet" crossorigin href="./assets/index-0AMdC8q8.css">
 </head>
 
 <body class="dark-theme">
@@ -529,9 +529,17 @@
           <div class="card-panel">
             <div class="card-panel-header">
               <span class="card-panel-title"><i class="fa-solid fa-users"></i> Data Master Jamaah</span>
-              <button class="btn-primary" id="btn-add-jamaah" style="display: none;">
-                <i class="fa-solid fa-user-plus"></i> Tambah Jamaah Baru
-              </button>
+              <div class="card-header-actions" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <button type="button" class="btn-secondary" id="btn-export-jamaah-excel" onclick="exportJamaahExcel()" style="background: #059669; color: white; border: none; padding: 7px 14px; font-size: 0.82rem; font-weight: 600; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+                  <i class="fa-solid fa-file-excel"></i> Unduh Excel
+                </button>
+                <button type="button" class="btn-secondary" id="btn-print-jamaah-pdf" onclick="printJamaahPDF()" style="padding: 7px 14px; font-size: 0.82rem; font-weight: 600; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+                  <i class="fa-solid fa-print"></i> Cetak PDF
+                </button>
+                <button class="btn-primary" id="btn-add-jamaah" style="display: none;">
+                  <i class="fa-solid fa-user-plus"></i> Tambah Jamaah Baru
+                </button>
+              </div>
             </div>
 
             <div class="table-actions-bar">
@@ -547,6 +555,14 @@
 
                 <select id="filter-dapuan" class="select-filter">
                   <option value="">-- Semua Dapuan --</option>
+                </select>
+
+                <select id="filter-pernikahan" class="select-filter">
+                  <option value="">Semua Status Pernikahan</option>
+                  <option value="Belum Menikah">Belum Menikah</option>
+                  <option value="Menikah">Menikah</option>
+                  <option value="Janda">Janda</option>
+                  <option value="Duda">Duda</option>
                 </select>
                 <select id="filter-peramutan" class="select-filter">
                   <option value="">Semua Kelompok Peramutan</option>

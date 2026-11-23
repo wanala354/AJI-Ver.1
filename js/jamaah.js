@@ -42,6 +42,21 @@
         <option value="Tingkat Yayasan">Tingkat Yayasan</option>
       `;
       filterD.value = savedSelD;
+
+      // Status Pernikahan Filter
+      const filterP = document.getElementById("filter-pernikahan");
+      if (filterP && filterP.options.length <= 1) {
+        const savedSelP = filterP.value;
+        filterP.innerHTML = '<option value="">Semua Status Pernikahan</option>';
+        const pList = typeof MASTER_PERNIKAHAN !== 'undefined' ? MASTER_PERNIKAHAN : ["Belum Menikah", "Menikah", "Janda", "Duda"];
+        pList.forEach(p => {
+          const opt = document.createElement("option");
+          opt.value = p;
+          opt.textContent = p;
+          filterP.appendChild(opt);
+        });
+        if (savedSelP) filterP.value = savedSelP;
+      }
     }
 
     function populateJamaahTable() {
@@ -51,9 +66,11 @@
     function filterJamaahTable() {
       const searchVal = document.getElementById("filter-search").value.toLowerCase();
       const kelompokVal = document.getElementById("filter-kelompok").value;
+      const dapuanVal = document.getElementById("filter-dapuan").value;
+      const pernikahanEl = document.getElementById("filter-pernikahan");
+      const pernikahanVal = pernikahanEl ? pernikahanEl.value : "";
       const peramutanVal = document.getElementById("filter-peramutan").value;
       const ekonomiVal = document.getElementById("filter-ekonomi").value;
-      const dapuanVal = document.getElementById("filter-dapuan").value;
       const kelancaranVal = document.getElementById("filter-kelancaran").value;
       const statusKeaktifanEl = document.getElementById("filter-status-keaktifan");
       const statusKeaktifanVal = statusKeaktifanEl ? statusKeaktifanEl.value : "Aktif";
@@ -62,6 +79,13 @@
       filteredJamaahList = list.filter(j => {
         const matchSearch = j.namaLengkap.toLowerCase().includes(searchVal) || j.id.toLowerCase().includes(searchVal);
         const matchKelompok = kelompokVal === "" || String(j.kelompokPengajian || '').trim().toLowerCase() === String(kelompokVal || '').trim().toLowerCase();
+        
+        let matchPernikahan = true;
+        if (pernikahanVal !== "") {
+          const sp = (j.statusPernikahan || "").trim();
+          matchPernikahan = sp.toLowerCase() === pernikahanVal.toLowerCase();
+        }
+
         let matchPeramutan = true;
         if (peramutanVal !== "") {
           if (peramutanVal === "PAUD & Balita" || peramutanVal === "PAUD dan Balita" || peramutanVal === "PAUD" || peramutanVal === "Balita" || peramutanVal === "PAUD_BALITA") {
@@ -107,7 +131,7 @@
           matchStatusKeaktifan = curStatus.toLowerCase() === statusKeaktifanVal.toLowerCase();
         }
         
-        return matchSearch && matchKelompok && matchPeramutan && matchEkonomi && matchDapuan && matchKelancaran && matchStatusKeaktifan;
+        return matchSearch && matchKelompok && matchDapuan && matchPernikahan && matchPeramutan && matchEkonomi && matchKelancaran && matchStatusKeaktifan;
       });
       
       renderPagedJamaahTable();
@@ -809,6 +833,258 @@
       const modal = document.getElementById("jamaah-view-modal");
       if (modal) modal.classList.remove("active");
     }
+
+    // ----------------------------------------------------
+    // EKSPOR EXCEL & CETAK PDF DATA MASTER JAMAAH
+    // ----------------------------------------------------
+    function exportJamaahExcel() {
+      const list = filteredJamaahList && filteredJamaahList.length > 0 ? filteredJamaahList : getJamaahList();
+      if (!list || list.length === 0) {
+        if (typeof showToast === 'function') showToast("Tidak ada data jamaah untuk diekspor.", "warning");
+        return;
+      }
+
+      const kelompokVal = document.getElementById("filter-kelompok")?.value || "Semua Kelompok";
+      const pernikahanVal = document.getElementById("filter-pernikahan")?.value || "Semua";
+      const peramutanVal = document.getElementById("filter-peramutan")?.value || "Semua";
+      const ekonomiVal = document.getElementById("filter-ekonomi")?.value || "Semua";
+      const kelancaranVal = document.getElementById("filter-kelancaran")?.value || "Semua";
+      const statusKeaktifanVal = document.getElementById("filter-status-keaktifan")?.value || "Semua";
+
+      const now = new Date();
+      const dateStr = now.toLocaleDateString("id-ID", { day: 'numeric', month: 'long', year: 'numeric' });
+      const timeStr = now.toLocaleTimeString("id-ID", { hour: '2-digit', minute: '2-digit' });
+
+      let excelContent = `
+        <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+        <head>
+          <meta charset="UTF-8">
+          <!--[if gte mso 9]>
+          <xml>
+            <x:ExcelWorkbook>
+              <x:ExcelWorksheets>
+                <x:ExcelWorksheet>
+                  <x:Name>Data Jamaah</x:Name>
+                  <x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions>
+                </x:ExcelWorksheet>
+              </x:ExcelWorksheets>
+            </x:ExcelWorkbook>
+          </xml>
+          <![endif]-->
+          <style>
+            body { font-family: Calibri, Arial, sans-serif; }
+            table { border-collapse: collapse; width: 100%; margin-top: 10px; }
+            th { background-color: #059669; color: #ffffff; border: 1px solid #94a3b8; padding: 8px 6px; text-align: center; font-weight: bold; font-size: 11pt; }
+            td { border: 1px solid #cbd5e1; padding: 6px 8px; font-size: 10pt; vertical-align: middle; }
+            .text-center { text-align: center; }
+            .header-title { font-size: 16pt; font-weight: bold; color: #047857; margin-bottom: 4px; }
+            .header-subtitle { font-size: 11pt; color: #475569; margin-bottom: 12px; }
+            .filter-info { font-size: 10pt; color: #334155; margin-bottom: 15px; }
+          </style>
+        </head>
+        <body>
+          <div class="header-title">DATA MASTER JAMAAH</div>
+          <div class="header-subtitle">AJI (Aplikasi Jamaah Indonesia) - Yayasan Assalam Barokah Jamiul Huda</div>
+          <div class="filter-info">
+            <b>Kelompok:</b> ${kelompokVal} | 
+            <b>Status Pernikahan:</b> ${pernikahanVal} | 
+            <b>Peramutan:</b> ${peramutanVal} | 
+            <b>Ekonomi:</b> ${ekonomiVal} | 
+            <b>Keaktifan:</b> ${statusKeaktifanVal} | 
+            <b>Kelancaran:</b> ${kelancaranVal}<br/>
+            <b>Waktu Unduh:</b> ${dateStr} pukul ${timeStr} WIB | 
+            <b>Total Data:</b> ${list.length} Jamaah
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 40px;">No</th>
+                <th style="width: 80px;">ID Jamaah</th>
+                <th style="width: 180px;">Nama Lengkap</th>
+                <th style="width: 130px;">Kelompok</th>
+                <th style="width: 90px;">Gender</th>
+                <th style="width: 120px;">Tempat Lahir</th>
+                <th style="width: 90px;">Tgl Lahir</th>
+                <th style="width: 60px;">Umur</th>
+                <th style="width: 120px;">Status Pernikahan</th>
+                <th style="width: 120px;">Hubungan Keluarga</th>
+                <th style="width: 90px;">ID KK</th>
+                <th style="width: 100px;">Pendidikan</th>
+                <th style="width: 120px;">Pekerjaan</th>
+                <th style="width: 100px;">Peramutan</th>
+                <th style="width: 120px;">Dapuan</th>
+                <th style="width: 100px;">Ekonomi</th>
+                <th style="width: 110px;">Sambung</th>
+                <th style="width: 100px;">Keaktifan</th>
+                <th style="width: 120px;">No. HP</th>
+              </tr>
+            </thead>
+            <tbody>
+      `;
+
+      list.forEach((j, index) => {
+        excelContent += `
+          <tr>
+            <td class="text-center">${index + 1}</td>
+            <td class="text-center"><b>${j.id || ''}</b></td>
+            <td>${j.namaLengkap || ''}</td>
+            <td>${j.kelompokPengajian || ''}</td>
+            <td class="text-center">${j.jenisKelamin || ''}</td>
+            <td>${j.tempatLahir || ''}</td>
+            <td class="text-center">${j.tanggalLahir || ''}</td>
+            <td class="text-center">${j.umur !== undefined && j.umur !== null ? j.umur : ''}</td>
+            <td class="text-center">${j.statusPernikahan || '-'}</td>
+            <td>${j.statusHubunganKeluarga || ''}</td>
+            <td class="text-center">${j.kepalaKeluargaId || ''}</td>
+            <td>${j.tingkatPendidikan || ''}</td>
+            <td>${j.pekerjaanUtama || ''}</td>
+            <td class="text-center">${j.kelompokPeramutan || ''}</td>
+            <td>${j.dapuan || ''}</td>
+            <td class="text-center">${j.statusEkonomi || ''}</td>
+            <td class="text-center">${j.kelancaranSambung || ''}</td>
+            <td class="text-center">${j.statusKeaktifan || 'Aktif'}</td>
+            <td style="mso-number-format:'\\@';">${j.nomorHp || ''}</td>
+          </tr>
+        `;
+      });
+
+      excelContent += `
+            </tbody>
+          </table>
+        </body>
+        </html>
+      `;
+
+      const blob = new Blob(['\ufeff', excelContent], { type: 'application/vnd.ms-excel;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const cleanKel = kelompokVal.replace(/[^a-zA-Z0-9]/g, '_');
+      const cleanDate = now.toISOString().slice(0, 10);
+      a.download = `Data_Jamaah_${cleanKel}_${cleanDate}.xls`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      if (typeof showToast === 'function') showToast(`Berhasil mengunduh ${list.length} data jamaah ke Excel.`, "success");
+    }
+
+    function printJamaahPDF() {
+      const list = filteredJamaahList && filteredJamaahList.length > 0 ? filteredJamaahList : getJamaahList();
+      if (!list || list.length === 0) {
+        if (typeof showToast === 'function') showToast("Tidak ada data jamaah untuk dicetak.", "warning");
+        return;
+      }
+
+      let printContainer = document.getElementById("jamaah-print-container");
+      if (!printContainer) {
+        printContainer = document.createElement("div");
+        printContainer.id = "jamaah-print-container";
+        document.body.appendChild(printContainer);
+      }
+
+      const kelompokVal = document.getElementById("filter-kelompok")?.value || "Semua Kelompok";
+      const pernikahanVal = document.getElementById("filter-pernikahan")?.value || "Semua";
+      const peramutanVal = document.getElementById("filter-peramutan")?.value || "Semua";
+      const ekonomiVal = document.getElementById("filter-ekonomi")?.value || "Semua";
+      const kelancaranVal = document.getElementById("filter-kelancaran")?.value || "Semua";
+      const statusKeaktifanVal = document.getElementById("filter-status-keaktifan")?.value || "Semua";
+
+      const now = new Date();
+      const dateStr = now.toLocaleDateString("id-ID", { day: 'numeric', month: 'long', year: 'numeric' });
+      const timeStr = now.toLocaleTimeString("id-ID", { hour: '2-digit', minute: '2-digit' });
+
+      let rowsHtml = "";
+      list.forEach((j, index) => {
+        rowsHtml += `
+          <tr>
+            <td style="text-align: center;">${index + 1}</td>
+            <td style="text-align: center; font-weight: bold;">${j.id || ''}</td>
+            <td><b>${j.namaLengkap || ''}</b></td>
+            <td>${j.kelompokPengajian || ''}</td>
+            <td style="text-align: center;">${j.jenisKelamin === 'Laki-laki' ? 'L' : j.jenisKelamin === 'Perempuan' ? 'P' : (j.jenisKelamin || '')}</td>
+            <td style="text-align: center;">${j.umur !== undefined && j.umur !== null ? j.umur : '-'}</td>
+            <td style="text-align: center;">${j.statusPernikahan || '-'}</td>
+            <td style="text-align: center;">${j.kelompokPeramutan || '-'}</td>
+            <td>${j.statusHubunganKeluarga || '-'}</td>
+            <td>${j.tingkatPendidikan || '-'}</td>
+            <td style="text-align: center;">${j.statusEkonomi || '-'}</td>
+            <td style="text-align: center;">${j.kelancaranSambung || '-'}</td>
+            <td>${j.nomorHp || '-'}</td>
+          </tr>
+        `;
+      });
+
+      printContainer.innerHTML = `
+        <div style="font-family: Arial, sans-serif; color: #111827; padding: 10px;">
+          <div style="border-bottom: 2px solid #059669; padding-bottom: 8px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: flex-end;">
+            <div>
+              <h2 style="margin: 0; color: #047857; font-size: 1.3rem; font-weight: 800; letter-spacing: 0.5px;">DATA MASTER JAMAAH</h2>
+              <div style="font-size: 0.85rem; color: #4b5563; font-weight: 600; margin-top: 2px;">AJI - YAYASAN ASSALAM BAROKAH JAMIUL HUDA</div>
+            </div>
+            <div style="text-align: right; font-size: 0.78rem; color: #6b7280;">
+              <div>Dicetak: ${dateStr}, ${timeStr} WIB</div>
+              <div>Total: <b>${list.length}</b> Jamaah</div>
+            </div>
+          </div>
+
+          <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 12px; margin-bottom: 12px; font-size: 0.75rem; color: #334155; display: flex; flex-wrap: wrap; gap: 12px;">
+            <div><b>Kelompok:</b> ${kelompokVal}</div>
+            <div><b>Status Pernikahan:</b> ${pernikahanVal}</div>
+            <div><b>Peramutan:</b> ${peramutanVal}</div>
+            <div><b>Status Ekonomi:</b> ${ekonomiVal}</div>
+            <div><b>Keaktifan:</b> ${statusKeaktifanVal}</div>
+            <div><b>Sambung:</b> ${kelancaranVal}</div>
+          </div>
+
+          <table style="width: 100%; border-collapse: collapse; font-size: 8.5pt;">
+            <thead>
+              <tr style="background-color: #f1f5f9;">
+                <th style="border: 1px solid #cbd5e1; padding: 6px 4px; text-align: center; width: 28px;">No</th>
+                <th style="border: 1px solid #cbd5e1; padding: 6px 4px; text-align: center; width: 55px;">ID</th>
+                <th style="border: 1px solid #cbd5e1; padding: 6px 6px; text-align: left;">Nama Lengkap</th>
+                <th style="border: 1px solid #cbd5e1; padding: 6px 4px; text-align: left; width: 95px;">Kelompok</th>
+                <th style="border: 1px solid #cbd5e1; padding: 6px 4px; text-align: center; width: 28px;">JK</th>
+                <th style="border: 1px solid #cbd5e1; padding: 6px 4px; text-align: center; width: 35px;">Umur</th>
+                <th style="border: 1px solid #cbd5e1; padding: 6px 4px; text-align: center; width: 80px;">Status Nikah</th>
+                <th style="border: 1px solid #cbd5e1; padding: 6px 4px; text-align: center; width: 75px;">Peramutan</th>
+                <th style="border: 1px solid #cbd5e1; padding: 6px 4px; text-align: left; width: 85px;">Hub. Keluarga</th>
+                <th style="border: 1px solid #cbd5e1; padding: 6px 4px; text-align: left; width: 70px;">Pendidikan</th>
+                <th style="border: 1px solid #cbd5e1; padding: 6px 4px; text-align: center; width: 65px;">Ekonomi</th>
+                <th style="border: 1px solid #cbd5e1; padding: 6px 4px; text-align: center; width: 75px;">Sambung</th>
+                <th style="border: 1px solid #cbd5e1; padding: 6px 4px; text-align: left; width: 85px;">No. HP</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml}
+            </tbody>
+          </table>
+
+          <div style="margin-top: 25px; display: flex; justify-content: flex-end; font-size: 0.8rem; color: #1f2937;">
+            <div style="text-align: center; width: 200px;">
+              <div>Mengetahui,</div>
+              <div style="font-weight: 600; margin-top: 2px;">Pengurus / Operator</div>
+              <div style="height: 50px;"></div>
+              <div style="border-bottom: 1px solid #111827; width: 160px; margin: 0 auto;"></div>
+              <div style="font-size: 0.75rem; color: #6b7280; margin-top: 3px;">Tanda Tangan & Nama Terang</div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.body.classList.remove("printing-laporan-bulanan", "printing-rapor-santri");
+      document.body.classList.add("printing-jamaah");
+
+      const cleanup = () => {
+        document.body.classList.remove("printing-jamaah");
+        window.removeEventListener("afterprint", cleanup);
+      };
+      window.addEventListener("afterprint", cleanup);
+
+      window.print();
+    }
     
     window.openJamaahViewModal = openJamaahViewModal;
     window.closeJamaahViewModal = closeJamaahViewModal;
+    window.exportJamaahExcel = exportJamaahExcel;
+    window.printJamaahPDF = printJamaahPDF;
