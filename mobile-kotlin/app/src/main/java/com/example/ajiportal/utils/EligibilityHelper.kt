@@ -52,6 +52,8 @@ object EligibilityHelper {
                 return false
             }
 
+            val isPengurusInDb = pengurusRoles.any { pr -> pr.jamaahId == j.id }
+
             // Dapuan restriction
             val targetDapuanStr = (match.targetDapuan ?: "").trim()
             if (targetDapuanStr.isNotEmpty()) {
@@ -59,11 +61,13 @@ object EligibilityHelper {
                 if (allowedDapuans.isNotEmpty()) {
                     val jamaahDapuans = mutableListOf<String>()
                     j.dapuan?.let { jamaahDapuans.add(it.trim().lowercase()) }
-                    pengurusRoles.forEach { p ->
+                    pengurusRoles.filter { it.jamaahId == j.id }.forEach { p ->
                         p.dapuan?.let { jamaahDapuans.add(it.trim().lowercase()) }
                     }
                     val hasMatchingDapuan = allowedDapuans.any { ad -> jamaahDapuans.contains(ad) }
-                    if (!hasMatchingDapuan) {
+                    // Jika jenis pengajian adalah "Pengurus" dan jamaah terdaftar di tabel pengurus,
+                    // jangan ditolak oleh perbedaan penulisan nama dapuan pada target_dapuan
+                    if (!hasMatchingDapuan && !(jenisClean == "pengurus" && isPengurusInDb)) {
                         return false
                     }
                 }
@@ -113,6 +117,10 @@ object EligibilityHelper {
             if (jenisClean.contains("caberawit") && peramutanLower != "caberawit" && peramutanLower != "balita" && peramutanLower != "paud") return false
             if (jenisClean.contains("gus") && peramutanLower != "gus") return false
             if (jenisClean.contains("gum") && peramutanLower != "gum") return false
+            if (jenisClean == "pengurus") {
+                if (gender != "laki-laki") return false
+                if (!pengurusRoles.any { pr -> pr.jamaahId == j.id }) return false
+            }
         }
         
         return true

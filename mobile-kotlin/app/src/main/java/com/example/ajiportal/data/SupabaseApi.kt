@@ -113,6 +113,18 @@ class SupabaseApi {
         }
     }
 
+    suspend fun getAllPengurus(): List<Pengurus> {
+        return try {
+            client.get("$supabaseUrl/rest/v1/pengurus") {
+                supabaseHeaders()
+                parameter("select", "*")
+            }.body()
+        } catch (e: Exception) {
+            e.printStackTrace()
+            emptyList()
+        }
+    }
+
     suspend fun getPresensiList(jamaahId: String): List<Presensi> {
         return try {
             client.get("$supabaseUrl/rest/v1/pengajian_presensi") {

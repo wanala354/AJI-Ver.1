@@ -32,6 +32,7 @@ interface DataRepository {
     // Master lists & roles
     suspend fun getMasterJenisPengajian(): List<MasterJenisPengajian>
     suspend fun getMyPengurusRoles(): List<Pengurus>
+    suspend fun getAllPengurus(): List<Pengurus>
     suspend fun getFamilyPresensi(jamaahId: String): List<Presensi>
     suspend fun getFamilyPengurusRoles(jamaahId: String): List<Pengurus>
     
@@ -144,6 +145,10 @@ class DefaultDataRepository(private val context: Context) : DataRepository {
     override suspend fun getMyPengurusRoles(): List<Pengurus> = withContext(Dispatchers.IO) {
         val jamaahId = sessionManager.getJamaahId() ?: return@withContext emptyList()
         api.getPengurusRoles(jamaahId)
+    }
+
+    override suspend fun getAllPengurus(): List<Pengurus> = withContext(Dispatchers.IO) {
+        api.getAllPengurus()
     }
 
     override suspend fun getFamilyPresensi(jamaahId: String): List<Presensi> = withContext(Dispatchers.IO) {

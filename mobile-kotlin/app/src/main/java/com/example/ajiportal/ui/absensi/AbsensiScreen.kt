@@ -58,6 +58,7 @@ sealed interface AbsensiUiState {
         val schedules: List<Jadwal>,
         val allJamaah: List<Jamaah>,
         val pengurusRoles: List<Pengurus>,
+        val allPengurus: List<Pengurus>,
         val myRole: String,
         val userKelompok: String,
         val masterJenisList: List<MasterJenisPengajian> = emptyList()
@@ -82,6 +83,7 @@ class AbsensiViewModel(private val repository: DataRepository) : ViewModel() {
                 val schedules = repository.getSchedules()
                 val jamaahList = repository.getAllJamaah()
                 val pengurus = repository.getMyPengurusRoles()
+                val allPengurus = try { repository.getAllPengurus() } catch (e: Exception) { emptyList() }
                 val masterJenis = try { repository.getMasterJenisPengajian() } catch (e: Exception) { emptyList() }
                 val role = repository.sessionManager.getRole() ?: "jamaah"
                 var userKelompok = repository.sessionManager.getKelompok() ?: ""
@@ -131,6 +133,7 @@ class AbsensiViewModel(private val repository: DataRepository) : ViewModel() {
                     schedules = filteredSchedules,
                     allJamaah = jamaahList,
                     pengurusRoles = pengurus,
+                    allPengurus = allPengurus,
                     myRole = role,
                     userKelompok = effectiveUserKelompok,
                     masterJenisList = masterJenis
@@ -373,12 +376,12 @@ fun AbsensiScreen(
                     }
                 }
 
-                val sessionTargetJamaah = remember(baseList, selectedSession, state.masterJenisList, state.pengurusRoles) {
+                val sessionTargetJamaah = remember(baseList, selectedSession, state.masterJenisList, state.allPengurus) {
                     val session = selectedSession
                     if (session == null) emptyList()
                     else {
                         val eligible = baseList.filter { j ->
-                            EligibilityHelper.isJamaahEligible(j, session, state.masterJenisList, state.pengurusRoles)
+                            EligibilityHelper.isJamaahEligible(j, session, state.masterJenisList, state.allPengurus)
                         }
                         if (eligible.isNotEmpty()) eligible else baseList
                     }
