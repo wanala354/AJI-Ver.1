@@ -8,7 +8,7 @@
 | :--- | :--- |
 | **Nama Modul** | Modul Musyawaroh (`#section-musyawaroh`) |
 | **Platform Target** | Aplikasi AJI Versi Web (`index.html`, `js/musyawaroh.js`, `style.css`) |
-| **Pola Tampilan** | **1 Tab Terpadu (Single-Page Master-Detail)**: Daftar Jadwal Bulan Berjalan $\rightarrow$ Panel Detail & Notulensi di Bawah |
+| **Pola Tampilan** | **2 Tab Utama**: Tab 1 *Jadwal & Notulensi Musyawaroh* (Master-Detail Vertikal) & Tab 2 *Monitoring Hasil Musyawaroh* |
 | **Status Dokumen** | Final — Disesuaikan Berdasarkan Masukan Pengguna |
 | **Target Pengguna** | Admin, Operator Desa, Pengurus Desa, Operator Kelompok, Pengurus Kelompok |
 | **Sumber Data Utama** | `pengajian_jadwal`, `pengajian_presensi`, `master_jenis_pengajian`, `jamaah`, `pengurus`, dan tabel baru `musyawaroh_notulen` |
@@ -74,16 +74,20 @@ Modul Musyawaroh **tidak membuat tabel jadwal terpisah**, melainkan membaca lang
 
 ---
 
-## 4. Arsitektur Navigasi & Tata Letak Halaman (1 Tab Terpadu)
+## 4. Arsitektur Navigasi & Tata Letak Halaman (2 Sub-Tab)
 
 ### 4.1. Menu Sidebar
 Pada sidebar admin (`#sidebar-menu-admin` di `index.html`):
 * **Label Menu**: `Modul Musyawaroh`
 * **Target Section**: `#section-musyawaroh`
-* **Ikon**: `<i class="fa-solid fa-comments"></i>` (atau `fa-solid fa-handshake`)
+* **Ikon**: `<i class="fa-solid fa-comments"></i>`
 * **Judul Top Navbar**: `Modul Musyawaroh`
 
-### 4.2. Tata Letak 1 Halaman (*Master-Detail Vertikal*)
+Di dalam `#section-musyawaroh`, terdapat **2 Sub-Tab Switcher**:
+* **Tab 1: Jadwal & Notulensi Musyawaroh** (`#subtab-musyawaroh-jadwal`) — Tampilan Master-Detail vertikal dalam 1 halaman.
+* **Tab 2: Monitoring Hasil Musyawaroh** (`#subtab-musyawaroh-monitoring`) — Pelacakan & pembaruan status pelaksanaan seluruh hasil/keputusan musyawaroh.
+
+### 4.2. Tata Letak Tab 1 — Jadwal & Notulensi (*Master-Detail Vertikal*)
 Seluruh fitur berada dalam **1 tab/halaman** yang terbagi secara vertikal menjadi **Bagian Atas (Daftar Jadwal)** dan **Bagian Bawah (Detail Lengkap Musyawaroh Terpilih)**:
 
 ```
@@ -187,13 +191,24 @@ Formulir terpadu langsung di bawah daftar peserta untuk mencatat risalah lengkap
      * **Kategori / Bidang** (misal: *KBM*, *Keuangan*, *Sarpras*, *Kegiatan*, *Umum*).
      * **Isi Keputusan / Hasil Musyawaroh**.
      * **Penanggung Jawab (PIC) & Target Waktu** *(opsional per poin hasil untuk tindak lanjut)*.
-     * **Status** (*Disepakati / Ditetapkan*, *Dalam Proses*, *Selesai*, *Ditunda*).
+     * **Status Pelaksanaan** (*Belum Terlaksana*, *Dalam Proses*, *Sudah Dilaksanakan*, *Perlu Dievaluasi*, *Ditunda*, *Disepakati*).
 5. **Lampiran & Pengesahan**:
    * Input opsional tautan dokumentasi (foto absensi/papan tulis/dokumen Google Drive).
    * Pilihan status notulen: **`Draft`** atau **`Final`**.
    * Tombol **`Simpan Notulensi Musyawaroh`** dan catatan metadata *Terakhir disimpan oleh [User] pada [Tanggal & Jam]*.
 
-### 5.5. Cetak PDF (Berita Acara & Notulen) & Unduh Excel
+### 5.5. Tab 2 — Monitoring Hasil Musyawaroh
+Sub-tab terdedikasi untuk memantau progres pelaksanaan seluruh keputusan musyawaroh lintas jadwal:
+1. **KPI Monitoring Hasil**:
+   * **Total Keputusan**, **Sudah Dilaksanakan** (+ `% Terealisasi`), **Belum Terlaksana** (*Belum & Dalam Proses*), dan **Perlu Dievaluasi** (*Perlu Dievaluasi & Ditunda*).
+2. **Filter Toolbar**:
+   * Pencarian kata kunci keputusan / PIC / catatan evaluasi, **Filter Bulan** (default *Semua Bulan* agar keputusan lintas bulan terpantau), **Filter Tahun** (default *Tahun Berjalan*), **Filter Tingkatan**, **Filter Kelompok**, dan **Filter Status Pelaksanaan**.
+3. **Tabel & Aksi Update Status**:
+   * Menampilkan sumber musyawaroh (dapat diklik untuk langsung membuka detail jadwal pada Tab 1), kategori, isi hasil/keputusan, PIC & target tanggal (*beserta penanda jika melewati tenggat waktu*), badge status pelaksanaan, catatan evaluasi/progres, dan tombol **`Update`**.
+   * Modal **Update Status Hasil Musyawaroh** (`#modal-update-hasil-musyawaroh`) memungkinkan operator memperbarui status (*Sudah Dilaksanakan*, *Belum Terlaksana*, *Dalam Proses*, *Perlu Dievaluasi*, *Ditunda*, *Disepakati*), PIC, target tanggal, dan catatan hasil evaluasi — langsung tersinkron ke `musyawaroh_notulen.hasil_musyawaroh`.
+   * Mendukung **Unduh Excel** dan **Cetak Laporan Monitoring (PDF)**.
+
+### 5.6. Cetak PDF (Berita Acara & Notulen) & Unduh Excel
 Tersedia tepat pada header Panel Detail Musyawaroh Terpilih:
 1. **Cetak Berita Acara & Notulen (PDF)**:
    * Menggunakan `window.print()` dengan stylesheet `@media print` (`body.printing-musyawaroh`).

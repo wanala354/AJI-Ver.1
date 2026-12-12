@@ -367,8 +367,46 @@ function initMusyawarohModule() {
   }
 
   const allMusy = getAllMusyawarohSchedules();
+  setupMusyawarohSubtabs();
   initMusyawarohFilters(allMusy);
+  initMonitoringHasilFilters(allMusy);
   renderMusyawarohModule();
+  renderMonitoringHasilMusyawaroh();
+}
+
+function setupMusyawarohSubtabs() {
+  const btns = document.querySelectorAll("#section-musyawaroh .card-panel-tabs .tab-btn");
+  if (!btns || btns.length === 0 || btns[0].dataset.bound === "true") return;
+
+  btns.forEach(btn => {
+    btn.dataset.bound = "true";
+    btn.addEventListener("click", e => {
+      e.preventDefault();
+      const targetSubtab = btn.getAttribute("data-subtab");
+      switchMusyawarohSubtab(targetSubtab);
+    });
+  });
+}
+
+function switchMusyawarohSubtab(targetSubtab) {
+  const btns = document.querySelectorAll("#section-musyawaroh .card-panel-tabs .tab-btn");
+  btns.forEach(b => {
+    const isMatch = b.getAttribute("data-subtab") === targetSubtab;
+    b.classList.toggle("active", isMatch);
+    b.style.borderBottomColor = isMatch ? "var(--primary)" : "transparent";
+    b.style.color = isMatch ? "var(--primary)" : "var(--text-secondary)";
+    b.style.fontWeight = isMatch ? "600" : "500";
+  });
+
+  document.querySelectorAll("#section-musyawaroh .subtab-content").forEach(panel => {
+    const isMatch = panel.id === `subtab-${targetSubtab}`;
+    panel.style.display = isMatch ? "block" : "none";
+    panel.classList.toggle("active-tab", isMatch);
+  });
+
+  if (targetSubtab === "musyawaroh-monitoring") {
+    renderMonitoringHasilMusyawaroh();
+  }
 }
 
 function renderMusyawarohModule() {
@@ -792,20 +830,25 @@ function addMusyawarohPoinRow(topik = "", uraian = "") {
 function addMusyawarohHasilRow(data = {}) {
   const container = document.getElementById("musy-hasil-container");
   if (!container) return;
-  const statusVal = data.status || "Disepakati";
+  const statusVal = data.status || "Belum Terlaksana";
   const row = document.createElement("div");
   row.className = "musy-dynamic-row";
   row.style.flexWrap = "wrap";
+  row.dataset.catatanEvaluasi = data.catatan_evaluasi || "";
+  row.dataset.updatedAt = data.updated_at || "";
+  row.dataset.updatedBy = data.updated_by || "";
   row.innerHTML = `
     <input type="text" class="musy-hasil-kategori" placeholder="Kategori (KBM/Keuangan/Umum)" value="${escapeHtmlSafe(data.kategori || "Umum")}" style="width: 150px;">
     <textarea class="musy-hasil-isi" rows="2" placeholder="Hasil keputusan musyawaroh..." style="flex: 2; min-width: 230px;">${escapeHtmlSafe(data.hasil || "")}</textarea>
     <input type="text" class="musy-hasil-pic" placeholder="PIC / Penanggung Jawab" value="${escapeHtmlSafe(data.pic || "")}" style="width: 150px;">
     <input type="date" class="musy-hasil-deadline" title="Target Selesai" value="${escapeHtmlSafe(data.deadline || "")}" style="width: 135px;">
-    <select class="musy-hasil-status" style="width: 130px;">
-      <option value="Disepakati" ${statusVal === "Disepakati" ? "selected" : ""}>Disepakati</option>
+    <select class="musy-hasil-status" style="width: 165px;">
+      <option value="Belum Terlaksana" ${statusVal === "Belum Terlaksana" ? "selected" : ""}>Belum Terlaksana</option>
       <option value="Dalam Proses" ${statusVal === "Dalam Proses" ? "selected" : ""}>Dalam Proses</option>
-      <option value="Selesai" ${statusVal === "Selesai" ? "selected" : ""}>Selesai</option>
+      <option value="Sudah Dilaksanakan" ${statusVal === "Sudah Dilaksanakan" || statusVal === "Selesai" ? "selected" : ""}>Sudah Dilaksanakan</option>
+      <option value="Perlu Dievaluasi" ${statusVal === "Perlu Dievaluasi" ? "selected" : ""}>Perlu Dievaluasi</option>
       <option value="Ditunda" ${statusVal === "Ditunda" ? "selected" : ""}>Ditunda</option>
+      <option value="Disepakati" ${statusVal === "Disepakati" ? "selected" : ""}>Disepakati</option>
     </select>
     <button type="button" class="btn-icon delete musy-edit-only" title="Hapus Hasil" onclick="this.parentElement.remove()"><i class="fa-solid fa-trash"></i></button>
   `;
@@ -832,8 +875,19 @@ function collectNotulenFormData() {
     const hasil = row.querySelector(".musy-hasil-isi")?.value.trim() || "";
     const pic = row.querySelector(".musy-hasil-pic")?.value.trim() || "";
     const deadline = row.querySelector(".musy-hasil-deadline")?.value || "";
-    const status = row.querySelector(".musy-hasil-status")?.value || "Disepakati";
-    if (hasil) hasilMusyawaroh.push({ kategori, hasil, pic, deadline, status });
+    const status = row.querySelector(".musy-hasil-status")?.value || "Belum Terlaksana";
+    if (hasil) {
+      hasilMusyawaroh.push({
+        kategori,
+        hasil,
+        pic,
+        deadline,
+        status,
+        catatan_evaluasi: row.dataset.catatanEvaluasi || "",
+        updated_at: row.dataset.updatedAt || "",
+        updated_by: row.dataset.updatedBy || ""
+      });
+    }
   });
 
   const existing = musyawarohCurrentSession ? getNotulenForSchedule(musyawarohCurrentSession.id) : null;
@@ -1128,7 +1182,482 @@ function openShortcutJadwalMusyawaroh() {
   }
 }
 
+// ====================================================================
+// TAB 2: MONITORING HASIL MUSYAWAROH
+// ====================================================================
+let monitoringFiltersBound = false;
+
+function normalizeHasilStatusLabel(rawStatus) {
+  if (rawStatus === "Selesai") return "Sudah Dilaksanakan";
+  return rawStatus || "Belum Terlaksana";
+}
+
+function getHasilStatusBadgeHtml(statusRaw) {
+  const s = normalizeHasilStatusLabel(statusRaw);
+  if (s === "Sudah Dilaksanakan") {
+    return `<span class="badge badge-green"><i class="fa-solid fa-check"></i> Sudah Dilaksanakan</span>`;
+  }
+  if (s === "Dalam Proses") {
+    return `<span class="badge badge-blue"><i class="fa-solid fa-spinner"></i> Dalam Proses</span>`;
+  }
+  if (s === "Perlu Dievaluasi") {
+    return `<span class="badge badge-red"><i class="fa-solid fa-triangle-exclamation"></i> Perlu Dievaluasi</span>`;
+  }
+  if (s === "Ditunda") {
+    return `<span class="badge badge-gray"><i class="fa-solid fa-pause"></i> Ditunda</span>`;
+  }
+  if (s === "Disepakati") {
+    return `<span class="badge badge-yellow"><i class="fa-solid fa-handshake"></i> Disepakati</span>`;
+  }
+  return `<span class="badge badge-yellow"><i class="fa-regular fa-clock"></i> Belum Terlaksana</span>`;
+}
+
+function initMonitoringHasilFilters(schedules) {
+  const bulanEl = document.getElementById("musy-mon-filter-bulan");
+  const tahunEl = document.getElementById("musy-mon-filter-tahun");
+  const tingkatEl = document.getElementById("musy-mon-filter-tingkat");
+  const kelEl = document.getElementById("musy-mon-filter-kelompok");
+  const statusEl = document.getElementById("musy-mon-filter-status");
+  const searchEl = document.getElementById("musy-mon-filter-search");
+  const resetBtn = document.getElementById("btn-musy-mon-reset");
+
+  if (!bulanEl || !tahunEl || !tingkatEl || !kelEl || !statusEl) return;
+
+  const currentYear = String(new Date().getFullYear());
+  const savedYear = tahunEl.value;
+  const yearsSet = new Set([parseInt(currentYear, 10)]);
+  schedules.forEach(s => {
+    if (s.tanggal && s.tanggal.length >= 4) {
+      const y = parseInt(s.tanggal.substring(0, 4), 10);
+      if (!isNaN(y)) yearsSet.add(y);
+    }
+  });
+  tahunEl.innerHTML = '<option value="">Semua Tahun</option>';
+  Array.from(yearsSet).sort((a, b) => b - a).forEach(y => {
+    const opt = document.createElement("option");
+    opt.value = String(y);
+    opt.textContent = String(y);
+    tahunEl.appendChild(opt);
+  });
+  if (!monitoringFiltersBound) {
+    bulanEl.value = ""; // Default Semua Bulan agar keputusan bulan lalu tetap terpantau
+    tahunEl.value = currentYear;
+  } else if (savedYear) {
+    tahunEl.value = savedYear;
+  }
+
+  const savedKel = kelEl.value;
+  kelEl.innerHTML = '<option value="">Semua Kelompok</option>';
+  const kelList = typeof getKelompokList === "function" ? getKelompokList() : [];
+  kelList.forEach(k => {
+    const clean = String(k || "").trim();
+    if (clean) {
+      const opt = document.createElement("option");
+      opt.value = clean;
+      opt.textContent = clean;
+      kelEl.appendChild(opt);
+    }
+  });
+  if (savedKel) kelEl.value = savedKel;
+
+  if (!monitoringFiltersBound) {
+    monitoringFiltersBound = true;
+    bulanEl.addEventListener("change", () => renderMonitoringHasilMusyawaroh());
+    tahunEl.addEventListener("change", () => renderMonitoringHasilMusyawaroh());
+    tingkatEl.addEventListener("change", () => {
+      if (tingkatEl.value === "Tingkat Daerah" || tingkatEl.value === "Tingkat Desa") {
+        kelEl.value = "";
+        kelEl.disabled = true;
+      } else {
+        kelEl.disabled = false;
+      }
+      renderMonitoringHasilMusyawaroh();
+    });
+    kelEl.addEventListener("change", () => renderMonitoringHasilMusyawaroh());
+    statusEl.addEventListener("change", () => renderMonitoringHasilMusyawaroh());
+    if (searchEl) searchEl.addEventListener("input", () => renderMonitoringHasilMusyawaroh());
+    if (resetBtn) {
+      resetBtn.addEventListener("click", () => {
+        bulanEl.value = "";
+        tahunEl.value = currentYear;
+        tingkatEl.value = "";
+        kelEl.value = "";
+        kelEl.disabled = false;
+        statusEl.value = "";
+        if (searchEl) searchEl.value = "";
+        renderMonitoringHasilMusyawaroh();
+      });
+    }
+  }
+}
+
+function getAllMonitoringHasilItems() {
+  const schedules = getAllMusyawarohSchedules();
+  const bulanVal = document.getElementById("musy-mon-filter-bulan")?.value || "";
+  const tahunVal = document.getElementById("musy-mon-filter-tahun")?.value || "";
+  const tingkatVal = document.getElementById("musy-mon-filter-tingkat")?.value || "";
+  const kelVal = document.getElementById("musy-mon-filter-kelompok")?.value || "";
+  const statusVal = document.getElementById("musy-mon-filter-status")?.value || "";
+  const searchVal = (document.getElementById("musy-mon-filter-search")?.value || "").trim().toLowerCase();
+
+  const items = [];
+  schedules.forEach(s => {
+    if (s.tanggal && s.tanggal.length >= 7) {
+      const y = String(parseInt(s.tanggal.substring(0, 4), 10));
+      const m = String(parseInt(s.tanggal.substring(5, 7), 10));
+      if (tahunVal && y !== tahunVal) return;
+      if (bulanVal && m !== bulanVal) return;
+    } else if (tahunVal || bulanVal) {
+      return;
+    }
+
+    if (tingkatVal && String(s.tingkat_pengajian || "").trim().toLowerCase() !== tingkatVal.toLowerCase()) return;
+    if (kelVal && String(s.kelompok_pengajian || "").trim().toLowerCase() !== kelVal.toLowerCase()) return;
+
+    const notulen = getNotulenForSchedule(s.id);
+    if (!notulen || !Array.isArray(notulen.hasil_musyawaroh) || notulen.hasil_musyawaroh.length === 0) return;
+
+    notulen.hasil_musyawaroh.forEach((h, idx) => {
+      if (!h || !h.hasil) return;
+      const normStatus = normalizeHasilStatusLabel(h.status);
+      if (statusVal && normStatus !== statusVal) return;
+
+      if (searchVal) {
+        const hay = `${s.jenis_pengajian} ${s.kelompok_pengajian} ${h.kategori || ""} ${h.hasil} ${h.pic || ""} ${h.catatan_evaluasi || ""}`.toLowerCase();
+        if (!hay.includes(searchVal)) return;
+      }
+
+      items.push({
+        session: s,
+        notulen,
+        index: idx,
+        kategori: h.kategori || "Umum",
+        hasil: h.hasil,
+        pic: h.pic || "",
+        deadline: h.deadline || "",
+        status: normStatus,
+        catatan_evaluasi: h.catatan_evaluasi || "",
+        updated_at: h.updated_at || notulen.updated_at || "",
+        updated_by: h.updated_by || notulen.updated_by || ""
+      });
+    });
+  });
+
+  return items;
+}
+
+function renderMonitoringHasilMusyawaroh() {
+  const tbody = document.getElementById("musy-mon-tbody");
+  if (!tbody) return;
+
+  const items = getAllMonitoringHasilItems();
+  const todayStr = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Jakarta" });
+
+  let cntSudah = 0, cntBelum = 0, cntEvaluasi = 0;
+  items.forEach(it => {
+    if (it.status === "Sudah Dilaksanakan") cntSudah++;
+    else if (it.status === "Perlu Dievaluasi" || it.status === "Ditunda") cntEvaluasi++;
+    else cntBelum++;
+  });
+
+  const pct = items.length > 0 ? Math.round((cntSudah / items.length) * 100) : 0;
+  document.getElementById("musy-mon-kpi-total").textContent = items.length;
+  document.getElementById("musy-mon-kpi-sudah").textContent = cntSudah;
+  document.getElementById("musy-mon-kpi-belum").textContent = cntBelum;
+  document.getElementById("musy-mon-kpi-evaluasi").textContent = cntEvaluasi;
+  const pctEl = document.getElementById("musy-mon-kpi-pct");
+  if (pctEl) pctEl.textContent = `${pct}% Terealisasi`;
+
+  if (items.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="8" style="text-align: center; padding: 28px; color: var(--text-secondary);">
+          <i class="fa-solid fa-clipboard-list" style="font-size: 1.8rem; margin-bottom: 8px; display: block;"></i>
+          Belum ada data hasil / keputusan musyawaroh yang sesuai filter. Isi poin <strong>Hasil &amp; Keputusan Musyawaroh</strong> pada Tab 1 terlebih dahulu.
+        </td>
+      </tr>
+    `;
+    return;
+  }
+
+  tbody.innerHTML = "";
+  items.forEach((it, idx) => {
+    const s = it.session;
+    const canEdit = canEditMusyawarohSession(s);
+    const tkLower = String(s.tingkat_pengajian || "").toLowerCase();
+    const tkBadge = tkLower.includes("daerah") ? "badge-purple" : tkLower.includes("desa") ? "badge-blue" : "badge-green";
+
+    const isOverdue = it.deadline && it.deadline < todayStr && it.status !== "Sudah Dilaksanakan";
+    const deadlineHtml = it.deadline
+      ? `<div style="font-size:0.75rem; margin-top:3px; color:${isOverdue ? "#ef4444" : "var(--text-secondary)"};">
+           <i class="fa-regular fa-calendar"></i> ${escapeHtmlSafe(it.deadline)} ${isOverdue ? '<strong>(Lewat Batas)</strong>' : ''}
+         </div>`
+      : "";
+
+    const aksiHtml = canEdit
+      ? `<div style="display:flex; gap:6px;">
+           <button type="button" class="btn-primary" style="padding:5px 10px; font-size:0.75rem;" onclick="openUpdateHasilModal('${escapeHtmlSafe(s.id)}', ${it.index})">
+             <i class="fa-solid fa-pen"></i> Update
+           </button>
+         </div>`
+      : `<button type="button" class="btn-secondary" style="padding:5px 10px; font-size:0.75rem;" onclick="jumpToMusyawarohFromMonitoring('${escapeHtmlSafe(s.id)}')" title="Lihat di Notulen">
+           <i class="fa-solid fa-eye"></i> Detail
+         </button>`;
+
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${idx + 1}</td>
+      <td>
+        <div style="font-weight:700; color:var(--primary); cursor:pointer;" onclick="jumpToMusyawarohFromMonitoring('${escapeHtmlSafe(s.id)}')" title="Klik untuk membuka detail musyawaroh">
+          ${escapeHtmlSafe(s.jenis_pengajian || "Musyawaroh")}
+        </div>
+        <div style="font-size:0.75rem; color:var(--text-secondary); margin-top:2px;">${escapeHtmlSafe(formatTanggalIndoFull(s.tanggal))}</div>
+        <span class="badge ${tkBadge}" style="font-size:0.68rem; margin-top:4px; display:inline-block;">${escapeHtmlSafe(s.tingkat_pengajian || "")} (${escapeHtmlSafe(s.kelompok_pengajian || "-")})</span>
+      </td>
+      <td><span class="badge badge-gray">${escapeHtmlSafe(it.kategori)}</span></td>
+      <td style="line-height:1.45;">${escapeHtmlSafe(it.hasil).replace(/\n/g, "<br>")}</td>
+      <td>
+        <div style="font-weight:600; font-size:0.82rem;">${escapeHtmlSafe(it.pic || "-")}</div>
+        ${deadlineHtml}
+      </td>
+      <td>${getHasilStatusBadgeHtml(it.status)}</td>
+      <td style="font-size:0.8rem; color:var(--text-secondary); line-height:1.4;">
+        ${it.catatan_evaluasi ? escapeHtmlSafe(it.catatan_evaluasi).replace(/\n/g, "<br>") : "<em>Belum ada catatan evaluasi</em>"}
+        ${it.updated_by ? `<div style="font-size:0.68rem; margin-top:4px; opacity:0.8;">Update: ${escapeHtmlSafe(it.updated_by)}</div>` : ""}
+      </td>
+      <td>${aksiHtml}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function jumpToMusyawarohFromMonitoring(jadwalId) {
+  const s = getAllMusyawarohSchedules().find(x => String(x.id) === String(jadwalId));
+  if (s && s.tanggal && s.tanggal.length >= 7) {
+    const bulanEl = document.getElementById("musyawaroh-filter-bulan");
+    const tahunEl = document.getElementById("musyawaroh-filter-tahun");
+    const tingkatEl = document.getElementById("musyawaroh-filter-tingkat");
+    const kelEl = document.getElementById("musyawaroh-filter-kelompok");
+    if (bulanEl) bulanEl.value = String(parseInt(s.tanggal.substring(5, 7), 10));
+    if (tahunEl) tahunEl.value = String(parseInt(s.tanggal.substring(0, 4), 10));
+    if (tingkatEl) tingkatEl.value = "";
+    if (kelEl) { kelEl.value = ""; kelEl.disabled = false; }
+  }
+  musyawarohSelectedId = jadwalId;
+  switchMusyawarohSubtab("musyawaroh-jadwal");
+  renderMusyawarohModule();
+  setTimeout(() => {
+    const detailEl = document.getElementById("musyawaroh-detail-panel");
+    if (detailEl) detailEl.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, 80);
+}
+
+function openUpdateHasilModal(jadwalId, itemIndex) {
+  const schedule = getAllMusyawarohSchedules().find(s => String(s.id) === String(jadwalId));
+  const notulen = getNotulenForSchedule(jadwalId);
+  if (!schedule || !notulen || !Array.isArray(notulen.hasil_musyawaroh)) return;
+  const item = notulen.hasil_musyawaroh[itemIndex];
+  if (!item) return;
+
+  if (!canEditMusyawarohSession(schedule)) {
+    if (typeof showToast === "function") showToast("Anda tidak memiliki akses untuk memperbarui hasil musyawaroh ini.", "error");
+    return;
+  }
+
+  document.getElementById("upd-hasil-jadwal-id").value = jadwalId;
+  document.getElementById("upd-hasil-index").value = itemIndex;
+  document.getElementById("upd-hasil-source-label").textContent = `${schedule.jenis_pengajian} • ${schedule.tingkat_pengajian} (${schedule.kelompok_pengajian}) • ${formatTanggalIndoFull(schedule.tanggal)}`;
+  document.getElementById("upd-hasil-text-preview").textContent = item.hasil || "-";
+
+  document.getElementById("upd-hasil-status").value = normalizeHasilStatusLabel(item.status);
+  document.getElementById("upd-hasil-kategori").value = item.kategori || "Umum";
+  document.getElementById("upd-hasil-pic").value = item.pic || "";
+  document.getElementById("upd-hasil-deadline").value = item.deadline || "";
+  document.getElementById("upd-hasil-evaluasi").value = item.catatan_evaluasi || "";
+
+  const modal = document.getElementById("modal-update-hasil-musyawaroh");
+  if (modal) modal.classList.add("active");
+}
+
+function closeUpdateHasilModal() {
+  const modal = document.getElementById("modal-update-hasil-musyawaroh");
+  if (modal) modal.classList.remove("active");
+}
+
+function saveUpdateHasilModal() {
+  const jadwalId = document.getElementById("upd-hasil-jadwal-id").value;
+  const itemIndex = parseInt(document.getElementById("upd-hasil-index").value, 10);
+  const notulen = getNotulenForSchedule(jadwalId);
+  if (!notulen || !Array.isArray(notulen.hasil_musyawaroh) || !notulen.hasil_musyawaroh[itemIndex]) return;
+
+  const currentUser = typeof getCurrentUser === "function" ? getCurrentUser() : null;
+  const operatorUsername = currentUser ? currentUser.username : "system";
+
+  const updatedHasilList = notulen.hasil_musyawaroh.map((item, idx) => {
+    if (idx !== itemIndex) return item;
+    return {
+      ...item,
+      status: document.getElementById("upd-hasil-status").value || "Belum Terlaksana",
+      kategori: document.getElementById("upd-hasil-kategori").value.trim() || "Umum",
+      pic: document.getElementById("upd-hasil-pic").value.trim(),
+      deadline: document.getElementById("upd-hasil-deadline").value || "",
+      catatan_evaluasi: document.getElementById("upd-hasil-evaluasi").value.trim(),
+      updated_at: new Date().toISOString(),
+      updated_by: operatorUsername
+    };
+  });
+
+  const btn = document.getElementById("btn-save-update-hasil");
+  const oldHtml = btn ? btn.innerHTML : "";
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...';
+  }
+
+  saveMusyawarohNotulen(
+    { ...notulen, hasil_musyawaroh: updatedHasilList },
+    operatorUsername,
+    () => {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = oldHtml;
+      }
+      closeUpdateHasilModal();
+      if (typeof showToast === "function") showToast("Status pelaksanaan hasil musyawaroh berhasil diperbarui!", "success");
+      renderMonitoringHasilMusyawaroh();
+      if (String(musyawarohSelectedId) === String(jadwalId)) {
+        renderMusyawarohModule();
+      }
+    },
+    err => {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = oldHtml;
+      }
+      if (typeof showToast === "function") showToast("Gagal memperbarui status: " + (err?.message || err), "error");
+    }
+  );
+}
+
+function exportMonitoringHasilExcel() {
+  const items = getAllMonitoringHasilItems();
+  if (items.length === 0) {
+    if (typeof showToast === "function") showToast("Tidak ada data hasil musyawaroh untuk diekspor.", "warning");
+    return;
+  }
+
+  let html = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+    <head><meta charset="UTF-8"><style>
+      table { border-collapse: collapse; width: 100%; font-family: Arial, sans-serif; }
+      th { background-color: #059669; color: white; border: 1px solid #94a3b8; padding: 6px; font-weight: bold; }
+      td { border: 1px solid #cbd5e1; padding: 6px; vertical-align: top; }
+    </style></head>
+    <body>
+      <h2>MONITORING HASIL &amp; KEPUTUSAN MUSYAWAROH - AJI</h2>
+      <p><b>Waktu Unduh:</b> ${new Date().toLocaleString("id-ID")} | <b>Total Keputusan:</b> ${items.length}</p>
+      <table>
+        <thead>
+          <tr><th>No</th><th>Tanggal</th><th>Jenis Musyawaroh</th><th>Tingkat</th><th>Kelompok</th><th>Kategori</th><th>Hasil / Keputusan</th><th>PIC</th><th>Target</th><th>Status Pelaksanaan</th><th>Catatan Evaluasi</th></tr>
+        </thead>
+        <tbody>
+          ${items.map((it, i) => `
+            <tr>
+              <td>${i + 1}</td>
+              <td>${escapeHtmlSafe(it.session.tanggal)}</td>
+              <td>${escapeHtmlSafe(it.session.jenis_pengajian)}</td>
+              <td>${escapeHtmlSafe(it.session.tingkat_pengajian)}</td>
+              <td>${escapeHtmlSafe(it.session.kelompok_pengajian)}</td>
+              <td>${escapeHtmlSafe(it.kategori)}</td>
+              <td>${escapeHtmlSafe(it.hasil)}</td>
+              <td>${escapeHtmlSafe(it.pic || "-")}</td>
+              <td>${escapeHtmlSafe(it.deadline || "-")}</td>
+              <td><b>${escapeHtmlSafe(it.status)}</b></td>
+              <td>${escapeHtmlSafe(it.catatan_evaluasi || "-")}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    </body>
+    </html>
+  `;
+
+  const blob = new Blob(["\ufeff", html], { type: "application/vnd.ms-excel;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `Monitoring_Hasil_Musyawaroh_${new Date().toISOString().slice(0, 10)}.xls`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function printMonitoringHasilPDF() {
+  const items = getAllMonitoringHasilItems();
+  if (items.length === 0) {
+    if (typeof showToast === "function") showToast("Tidak ada data hasil musyawaroh untuk dicetak.", "warning");
+    return;
+  }
+
+  const container = document.getElementById("musyawaroh-print-container");
+  if (!container) return;
+
+  container.innerHTML = `
+    <div style="font-family: Arial, sans-serif; color: #111827;">
+      <div style="border-bottom: 2px solid #047857; padding-bottom: 8px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: flex-end;">
+        <div>
+          <h2 style="margin: 0; color: #047857; font-size: 14pt;">LAPORAN MONITORING HASIL &amp; KEPUTUSAN MUSYAWAROH</h2>
+          <div style="font-size: 9pt; color: #4b5563; font-weight: 600;">AJI - Yayasan Assalam Barokah Jamiul Huda</div>
+        </div>
+        <div style="text-align: right; font-size: 8.5pt; color: #4b5563;">
+          Dicetak: ${new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}<br>
+          Total Keputusan: <strong>${items.length}</strong>
+        </div>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th style="width:28px;">No</th>
+            <th style="width:140px;">Musyawaroh &amp; Tanggal</th>
+            <th style="width:80px;">Kategori</th>
+            <th>Hasil / Keputusan Musyawaroh</th>
+            <th style="width:110px;">PIC &amp; Target</th>
+            <th style="width:105px;">Status</th>
+            <th style="width:150px;">Catatan Evaluasi</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${items.map((it, i) => `
+            <tr>
+              <td style="text-align:center;">${i + 1}</td>
+              <td><strong>${escapeHtmlSafe(it.session.jenis_pengajian)}</strong><br>${escapeHtmlSafe(it.session.tanggal)}<br>${escapeHtmlSafe(it.session.tingkat_pengajian)} (${escapeHtmlSafe(it.session.kelompok_pengajian)})</td>
+              <td style="text-align:center;">${escapeHtmlSafe(it.kategori)}</td>
+              <td>${escapeHtmlSafe(it.hasil).replace(/\n/g, "<br>")}</td>
+              <td>${escapeHtmlSafe(it.pic || "-")}<br>${escapeHtmlSafe(it.deadline || "-")}</td>
+              <td style="text-align:center;"><strong>${escapeHtmlSafe(it.status)}</strong></td>
+              <td>${escapeHtmlSafe(it.catatan_evaluasi || "-").replace(/\n/g, "<br>")}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    </div>
+  `;
+
+  document.body.classList.remove("printing-laporan-bulanan", "printing-rapor-santri", "printing-jamaah");
+  document.body.classList.add("printing-musyawaroh");
+
+  const cleanup = () => {
+    document.body.classList.remove("printing-musyawaroh");
+    window.removeEventListener("afterprint", cleanup);
+  };
+  window.addEventListener("afterprint", cleanup);
+  window.print();
+}
+
 window.initMusyawarohModule = initMusyawarohModule;
+window.switchMusyawarohSubtab = switchMusyawarohSubtab;
 window.renderMusyawarohModule = renderMusyawarohModule;
 window.addMusyawarohAgendaRow = addMusyawarohAgendaRow;
 window.addMusyawarohPoinRow = addMusyawarohPoinRow;
@@ -1139,3 +1668,10 @@ window.printMusyawarohPDF = printMusyawarohPDF;
 window.exportMusyawarohExcel = exportMusyawarohExcel;
 window.exportRekapMusyawarohExcel = exportRekapMusyawarohExcel;
 window.openShortcutJadwalMusyawaroh = openShortcutJadwalMusyawaroh;
+window.renderMonitoringHasilMusyawaroh = renderMonitoringHasilMusyawaroh;
+window.jumpToMusyawarohFromMonitoring = jumpToMusyawarohFromMonitoring;
+window.openUpdateHasilModal = openUpdateHasilModal;
+window.closeUpdateHasilModal = closeUpdateHasilModal;
+window.saveUpdateHasilModal = saveUpdateHasilModal;
+window.exportMonitoringHasilExcel = exportMonitoringHasilExcel;
+window.printMonitoringHasilPDF = printMonitoringHasilPDF;
