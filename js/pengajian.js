@@ -794,6 +794,9 @@ window.onJadwalTingkatChange = function() {
   }
   
   populatePengajarDatalist();
+  if (typeof refreshJadwalPesertaListOnFilterChange === 'function') {
+    refreshJadwalPesertaListOnFilterChange();
+  }
 };
 
 window.addMateriPengajarRow = function(materi = "", pengajarId = "") {
@@ -867,6 +870,9 @@ window.addMateriPengajarRow = function(materi = "", pengajarId = "") {
 
 window.onJadwalKelompokChange = function() {
   populatePengajarDatalist();
+  if (typeof refreshJadwalPesertaListOnFilterChange === 'function') {
+    refreshJadwalPesertaListOnFilterChange();
+  }
 };
 window.saveJadwalPengajianForm = function() {
   const currentUser = getCurrentUser();
@@ -2202,6 +2208,9 @@ window.toggleJadwalPesertaSpesifik = function() {
   const container = document.getElementById("jadwal-form-peserta-spesifik-container");
   if (isSpesifik) {
     container.style.display = "block";
+    if (typeof refreshJadwalPesertaListOnFilterChange === 'function') {
+      refreshJadwalPesertaListOnFilterChange();
+    }
   } else {
     container.style.display = "none";
     document.querySelectorAll('input[name="jadwal-form-peserta-chk"]').forEach(chk => {
@@ -2269,6 +2278,62 @@ window.quickSelectJadwalPeserta = function(category) {
   });
 };
 
+function renderJadwalPesertaCheckboxList(selectedIdsSet = null) {
+  const listContainer = document.getElementById("jadwal-form-peserta-list");
+  if (!listContainer) return;
+  listContainer.innerHTML = "";
+
+  const tingkat = (document.getElementById("jadwal-form-tingkat")?.value || "").trim();
+  const selectedKelompok = (document.getElementById("jadwal-form-kelompok")?.value || "").trim();
+
+  let jamaahList = (getJamaahList() || []).filter(j => !j.statusKeaktifan || j.statusKeaktifan === "Aktif");
+
+  // Saat Tingkat Kelompok dipilih, batasi daftar peserta hanya jamaah pada kelompok yang dipilih
+  if (tingkat === "Tingkat Kelompok") {
+    if (!selectedKelompok || selectedKelompok === "Desa" || selectedKelompok === "Daerah" || selectedKelompok === "Semua") {
+      listContainer.innerHTML = `<div style="grid-column: 1 / -1; text-align: center; padding: 14px; font-size: 0.8rem; color: var(--text-secondary);">Silakan pilih <strong>Kelompok Pembuat Jadwal</strong> terlebih dahulu untuk menampilkan daftar jamaah kelompok tersebut.</div>`;
+      return;
+    }
+    jamaahList = jamaahList.filter(
+      j => String(j.kelompokPengajian || "").trim().toLowerCase() === selectedKelompok.toLowerCase()
+    );
+  }
+
+  if (jamaahList.length === 0) {
+    listContainer.innerHTML = `<div style="grid-column: 1 / -1; text-align: center; padding: 14px; font-size: 0.8rem; color: var(--text-secondary);">Tidak ada jamaah aktif pada kelompok ini.</div>`;
+    return;
+  }
+
+  const sortedList = [...jamaahList].sort((a, b) => a.namaLengkap.localeCompare(b.namaLengkap));
+  sortedList.forEach(j => {
+    const isChecked = selectedIdsSet ? selectedIdsSet.has(j.id) : false;
+    const div = document.createElement("div");
+    div.className = "jadwal-peserta-item";
+    div.style.display = "flex";
+    div.style.alignItems = "center";
+    div.style.gap = "6px";
+    div.setAttribute("data-nama", j.namaLengkap.toLowerCase());
+    div.innerHTML = `
+      <input type="checkbox" name="jadwal-form-peserta-chk" value="${j.id}" id="chk-jadwal-peserta-${j.id}" ${isChecked ? "checked" : ""}>
+      <label for="chk-jadwal-peserta-${j.id}" style="font-size: 0.8rem; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${j.namaLengkap} (${j.kelompokPengajian})">${j.namaLengkap}</label>
+    `;
+    listContainer.appendChild(div);
+  });
+
+  if (typeof filterJadwalPesertaList === "function") {
+    const searchEl = document.getElementById("jadwal-form-peserta-search");
+    if (searchEl && searchEl.value) filterJadwalPesertaList();
+  }
+}
+
+window.refreshJadwalPesertaListOnFilterChange = function() {
+  const selectedIds = new Set();
+  document.querySelectorAll('input[name="jadwal-form-peserta-chk"]:checked').forEach(chk => {
+    selectedIds.add(chk.value);
+  });
+  renderJadwalPesertaCheckboxList(selectedIds);
+};
+
 window.populateJadwalPesertaSpesifikFields = function(existingSpesifik = null) {
   const groupSelect = document.getElementById("jadwal-form-pilih-grup-kustom");
   if (groupSelect) {
@@ -2303,25 +2368,11 @@ window.populateJadwalPesertaSpesifikFields = function(existingSpesifik = null) {
     });
   }
   
-  const listContainer = document.getElementById("jadwal-form-peserta-list");
-  if (listContainer) {
-    listContainer.innerHTML = "";
-    const jamaahList = (getJamaahList() || []).filter(j => !j.statusKeaktifan || j.statusKeaktifan === "Aktif");
-    const sortedList = [...jamaahList].sort((a, b) => a.namaLengkap.localeCompare(b.namaLengkap));
-    sortedList.forEach(j => {
-      const div = document.createElement("div");
-      div.className = "jadwal-peserta-item";
-      div.style.display = "flex";
-      div.style.alignItems = "center";
-      div.style.gap = "6px";
-      div.setAttribute("data-nama", j.namaLengkap.toLowerCase());
-      div.innerHTML = `
-        <input type="checkbox" name="jadwal-form-peserta-chk" value="${j.id}" id="chk-jadwal-peserta-${j.id}">
-        <label for="chk-jadwal-peserta-${j.id}" style="font-size: 0.8rem; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${j.namaLengkap} (${j.kelompokPengajian})">${j.namaLengkap}</label>
-      `;
-      listContainer.appendChild(div);
-    });
-  }
+  const selectedIdsSet = existingSpesifik
+    ? new Set(existingSpesifik.split(",").map(id => id.trim()).filter(Boolean))
+    : new Set();
+
+  renderJadwalPesertaCheckboxList(selectedIdsSet);
   
   const checkboxIsSpesifik = document.getElementById("jadwal-form-is-spesifik");
   const container = document.getElementById("jadwal-form-peserta-spesifik-container");
@@ -2329,12 +2380,6 @@ window.populateJadwalPesertaSpesifikFields = function(existingSpesifik = null) {
   if (existingSpesifik) {
     if (checkboxIsSpesifik) checkboxIsSpesifik.checked = true;
     if (container) container.style.display = "block";
-    const selectedIds = existingSpesifik.split(",").map(id => id.trim()).filter(Boolean);
-    document.querySelectorAll('input[name="jadwal-form-peserta-chk"]').forEach(chk => {
-      if (selectedIds.includes(chk.value)) {
-        chk.checked = true;
-      }
-    });
   } else {
     if (checkboxIsSpesifik) checkboxIsSpesifik.checked = false;
     if (container) container.style.display = "none";
