@@ -2946,5 +2946,201 @@ body.light-theme .badge-generus-gum {
   }
 }
 
+/* ----------------------------------------------------
+   MODUL MUSYAWAROH STYLES & PRINT LAYOUT
+   ---------------------------------------------------- */
+.musyawaroh-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 14px;
+}
+
+.musyawaroh-card {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 14px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.musyawaroh-card:hover {
+  border-color: var(--primary);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(16, 185, 129, 0.12);
+}
+
+.musyawaroh-card.active {
+  border: 2px solid var(--primary);
+  background: rgba(16, 185, 129, 0.08);
+  box-shadow: 0 6px 18px rgba(16, 185, 129, 0.18);
+}
+
+.musyawaroh-info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+}
+
+.musy-info-box {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.musy-info-label {
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.musy-info-value {
+  font-size: 0.88rem;
+  color: var(--text-primary);
+}
+
+.musy-pill-group {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.musy-pill {
+  padding: 5px 12px;
+  border-radius: 20px;
+  border: 1px solid var(--border-color);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.15s ease;
+}
+
+.musy-pill:hover {
+  border-color: var(--primary);
+  color: var(--text-primary);
+}
+
+.musy-pill.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.musy-subpanel {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 14px;
+}
+
+.musy-subpanel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.musy-subpanel-header h4 {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--primary);
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.musy-dynamic-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.musy-dynamic-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 10px;
+}
+
+.musy-dynamic-row input,
+.musy-dynamic-row textarea,
+.musy-dynamic-row select {
+  padding: 7px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-input, rgba(255, 255, 255, 0.05));
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.85rem;
+}
+
+#musyawaroh-print-container {
+  display: none;
+}
+
+@media print {
+  body.printing-musyawaroh .sidebar,
+  body.printing-musyawaroh .top-navbar,
+  body.printing-musyawaroh #section-musyawaroh > *:not(#musyawaroh-print-container) {
+    display: none !important;
+  }
+
+  body.printing-musyawaroh #section-musyawaroh {
+    display: block !important;
+  }
+
+  body.printing-musyawaroh #musyawaroh-print-container {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+    padding: 8px !important;
+  }
+
+  body.printing-musyawaroh #musyawaroh-print-container * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body.printing-musyawaroh #musyawaroh-print-container table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    font-size: 8.5pt !important;
+  }
+
+  body.printing-musyawaroh #musyawaroh-print-container th {
+    background-color: #f1f5f9 !important;
+    color: #111827 !important;
+    border: 1px solid #cbd5e1 !important;
+    padding: 6px 5px !important;
+    font-weight: bold !important;
+  }
+
+  body.printing-musyawaroh #musyawaroh-print-container td {
+    border: 1px solid #cbd5e1 !important;
+    padding: 5px !important;
+    color: #111827 !important;
+    vertical-align: top !important;
+  }
+}
+
 
 

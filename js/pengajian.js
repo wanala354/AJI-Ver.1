@@ -967,6 +967,9 @@ window.saveJadwalPengajianForm = function() {
       closeJadwalModal();
       showToast(`Jadwal pengajian ${jenis_pengajian} berhasil disimpan!`, "success");
       renderCalendar();
+      if (document.getElementById("section-musyawaroh")?.classList.contains("active") && typeof initMusyawarohModule === "function") {
+        initMusyawarohModule();
+      }
     },
     function(err) {
       saveBtn.disabled = false;

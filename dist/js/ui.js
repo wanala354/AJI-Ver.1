@@ -1829,6 +1829,7 @@
         "section-operator-user-mgmt": { title: "Manajemen User & Profil", icon: "fa-users-gear" },
         "section-pengurus": { title: "Manajemen Data Pengurus", icon: "fa-sitemap" },
         "section-pengajian": { title: "Manajemen Pengajian", icon: "fa-book-open-reader" },
+        "section-musyawaroh": { title: "Modul Musyawaroh", icon: "fa-comments" },
         "section-profile": { title: "Profil Saya & Keamanan", icon: "fa-user-circle" },
         "section-database-settings": { title: "Koneksi Database Supabase", icon: "fa-database" },
         "section-audit": { title: "Riwayat Aktivitas & Audit Logs", icon: "fa-history" },
@@ -1867,6 +1868,8 @@
         renderPengurusTable();
       } else if (sectionId === "section-pengajian") {
         if (typeof initPengajianModule === 'function') initPengajianModule();
+      } else if (sectionId === "section-musyawaroh") {
+        if (typeof initMusyawarohModule === 'function') initMusyawarohModule();
       } else if (sectionId === "section-users") {
         renderUsersTable();
       } else if (sectionId === "section-operator-user-mgmt") {

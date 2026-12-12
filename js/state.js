@@ -32,6 +32,8 @@
     let localMasterTempatKegiatan = [];
     let localJadwalPengajian = [];
     let localPresensiKehadiran = [];
+    let localMusyawarohNotulen = [];
+    let localMusyawarohTableMissing = false;
 
     // Pagination & View state
     let currentPage = 1;

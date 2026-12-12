@@ -132,8 +132,9 @@
         supabaseClient.from("master_grup_kustom").select("*").limit(1000).then(res => res, err => ({ data: [], error: err })),
         supabaseClient.from("master_tempat_kegiatan").select("*").limit(1000).then(res => res, err => ({ data: [], error: err })),
         supabaseClient.from("data_haji").select("*").limit(50000).then(res => res, err => ({ data: [], error: err })),
-        supabaseClient.from("pengurus").select("*").limit(50000).then(res => res, err => ({ data: [], error: err }))
-      ]).then(([resJamaah, resUsers, resKelompok, resPendidikan, resPekerjaan, resDapuan, resLogs, resMateri, resJadwal, resPresensi, resMasterPengajar, resJenisPengajian, resPesertaPengajian, resGrupKustom, resTempatKegiatan, resDataHaji, resPengurus]) => {
+        supabaseClient.from("pengurus").select("*").limit(50000).then(res => res, err => ({ data: [], error: err })),
+        supabaseClient.from("musyawaroh_notulen").select("*").limit(5000).then(res => res, err => ({ data: [], error: err }))
+      ]).then(([resJamaah, resUsers, resKelompok, resPendidikan, resPekerjaan, resDapuan, resLogs, resMateri, resJadwal, resPresensi, resMasterPengajar, resJenisPengajian, resPesertaPengajian, resGrupKustom, resTempatKegiatan, resDataHaji, resPengurus, resMusyawarohNotulen]) => {
         if (resJamaah.error) throw resJamaah.error;
         if (resUsers.error) throw resUsers.error;
         
@@ -276,6 +277,33 @@
           filteredHaji = hajiList.filter(h => allowedJamaahIds.includes(h.jamaahId));
         }
 
+        const musyawarohTableMissing = !!(resMusyawarohNotulen && resMusyawarohNotulen.error);
+        let notulenList = [];
+        if (!musyawarohTableMissing && Array.isArray(resMusyawarohNotulen?.data)) {
+          notulenList = resMusyawarohNotulen.data.map(n => ({
+            id: n.id,
+            id_pengajian: n.id_pengajian,
+            pimpinan_rapat: n.pimpinan_rapat || "",
+            notulis: n.notulis || "",
+            lokasi_detail: n.lokasi_detail || "",
+            agenda_list: Array.isArray(n.agenda_list) ? n.agenda_list : (typeof n.agenda_list === 'string' ? JSON.parse(n.agenda_list || '[]') : []),
+            poin_pembahasan: Array.isArray(n.poin_pembahasan) ? n.poin_pembahasan : (typeof n.poin_pembahasan === 'string' ? JSON.parse(n.poin_pembahasan || '[]') : []),
+            catatan_tambahan: n.catatan_tambahan || "",
+            hasil_musyawaroh: Array.isArray(n.hasil_musyawaroh) ? n.hasil_musyawaroh : (typeof n.hasil_musyawaroh === 'string' ? JSON.parse(n.hasil_musyawaroh || '[]') : []),
+            lampiran_url: n.lampiran_url || "",
+            status_notulen: n.status_notulen || "Draft",
+            created_by: n.created_by || "",
+            updated_by: n.updated_by || "",
+            created_at: n.created_at || "",
+            updated_at: n.updated_at || ""
+          }));
+        } else {
+          try {
+            const cached = JSON.parse(localStorage.getItem("aji_musyawaroh_notulen_cache") || "[]");
+            if (Array.isArray(cached)) notulenList = cached;
+          } catch (e) {}
+        }
+
         return {
           jamaahList: filteredJamaah,
           pengurusList: filteredPengurus,
@@ -302,7 +330,9 @@
             id_jamaah: p.id_jamaah
           })),
           jadwalPengajian: filteredJadwal,
-          presensiKehadiran: filteredPresensi
+          presensiKehadiran: filteredPresensi,
+          musyawarohNotulen: notulenList,
+          musyawarohTableMissing: musyawarohTableMissing
         };
       });
     }
@@ -1122,6 +1152,8 @@
         localMasterTempatKegiatan = sanitizeMasterList(data.masterTempatKegiatan, ["Masjid Al-Fatah", "Aula Serbaguna", "Masjid Baitul Makmur", "Daring (Online)"]);
         localJadwalPengajian = data.jadwalPengajian || [];
         localPresensiKehadiran = data.presensiKehadiran || [];
+        localMusyawarohNotulen = data.musyawarohNotulen || [];
+        localMusyawarohTableMissing = !!data.musyawarohTableMissing;
       };
 
       if (useSupabase && supabaseClient) {
@@ -1183,6 +1215,8 @@
     function getTempatKegiatanList() { return localMasterTempatKegiatan; }
     function getJadwalPengajianList() { return localJadwalPengajian; }
     function getPresensiKehadiranList() { return localPresensiKehadiran; }
+    function getMusyawarohNotulenList() { return localMusyawarohNotulen; }
+    function isMusyawarohTableReady() { return !localMusyawarohTableMissing; }
 
     function getCurrentUser() {
       const session = sessionStorage.getItem("aji_session_user");
@@ -1311,6 +1345,75 @@
         });
     }
 
+    function supabaseUpsertMusyawarohNotulen(notulenData, operatorUsername) {
+      const payload = {
+        id_pengajian: parseInt(notulenData.id_pengajian, 10),
+        pimpinan_rapat: notulenData.pimpinan_rapat || "",
+        notulis: notulenData.notulis || "",
+        lokasi_detail: notulenData.lokasi_detail || "",
+        agenda_list: Array.isArray(notulenData.agenda_list) ? notulenData.agenda_list : [],
+        poin_pembahasan: Array.isArray(notulenData.poin_pembahasan) ? notulenData.poin_pembahasan : [],
+        catatan_tambahan: notulenData.catatan_tambahan || "",
+        hasil_musyawaroh: Array.isArray(notulenData.hasil_musyawaroh) ? notulenData.hasil_musyawaroh : [],
+        lampiran_url: notulenData.lampiran_url || "",
+        status_notulen: notulenData.status_notulen === "Final" ? "Final" : "Draft",
+        updated_by: operatorUsername || "system",
+        updated_at: new Date().toISOString()
+      };
+      if (!notulenData.id && operatorUsername) {
+        payload.created_by = operatorUsername;
+      }
+
+      if (useSupabase && supabaseClient) {
+        return supabaseClient.from("musyawaroh_notulen")
+          .upsert(payload, { onConflict: "id_pengajian" })
+          .select()
+          .then(({ data, error }) => {
+            if (error) {
+              // Fallback to localStorage cache if table hasn't been created in Supabase yet
+              const msg = String(error.message || "").toLowerCase();
+              if (error.code === "42P01" || error.status === 404 || msg.includes("does not exist") || msg.includes("could not find")) {
+                localMusyawarohTableMissing = true;
+                let cached = [];
+                try { cached = JSON.parse(localStorage.getItem("aji_musyawaroh_notulen_cache") || "[]"); } catch(e) {}
+                const idx = cached.findIndex(x => x.id_pengajian == payload.id_pengajian);
+                const savedLocal = { ...payload, id: idx >= 0 ? cached[idx].id : ("local-" + Date.now()), _localOnly: true };
+                if (idx >= 0) cached[idx] = savedLocal; else cached.push(savedLocal);
+                localStorage.setItem("aji_musyawaroh_notulen_cache", JSON.stringify(cached));
+                return savedLocal;
+              }
+              throw error;
+            }
+            localMusyawarohTableMissing = false;
+            const saved = data && data.length > 0 ? data[0] : payload;
+            supabaseLogAction(operatorUsername || "system", "SAVE_NOTULEN_MUSYAWAROH",
+              `Menyimpan notulensi musyawaroh (ID Jadwal: ${payload.id_pengajian}, Status: ${payload.status_notulen})`);
+            return saved;
+          });
+      }
+
+      // Offline / non-Supabase fallback
+      let cached = [];
+      try { cached = JSON.parse(localStorage.getItem("aji_musyawaroh_notulen_cache") || "[]"); } catch(e) {}
+      const idx = cached.findIndex(x => x.id_pengajian == payload.id_pengajian);
+      const savedLocal = { ...payload, id: idx >= 0 ? cached[idx].id : ("local-" + Date.now()), _localOnly: true };
+      if (idx >= 0) cached[idx] = savedLocal; else cached.push(savedLocal);
+      localStorage.setItem("aji_musyawaroh_notulen_cache", JSON.stringify(cached));
+      return Promise.resolve(savedLocal);
+    }
+
+    function saveMusyawarohNotulen(notulenData, operatorUsername, callback, errorCallback) {
+      supabaseUpsertMusyawarohNotulen(notulenData, operatorUsername)
+        .then(function(savedItem) {
+          fetchDatabaseFromServer(function() {
+            if (callback) callback(savedItem);
+          });
+        })
+        .catch(function(err) {
+          if (errorCallback) errorCallback(err);
+        });
+    }
+
     function deleteMasterPengajar(id_pengajar, operatorUsername, callback, errorCallback) {
       supabaseDeleteMasterPengajar(id_pengajar, operatorUsername)
         .then(function() {
@@ -1342,6 +1445,9 @@
     window.getMasterTempatKegiatanList = getTempatKegiatanList;
     window.getJadwalPengajianList = getJadwalPengajianList;
     window.getPresensiKehadiranList = getPresensiKehadiranList;
+    window.getMusyawarohNotulenList = getMusyawarohNotulenList;
+    window.isMusyawarohTableReady = isMusyawarohTableReady;
+    window.saveMusyawarohNotulen = saveMusyawarohNotulen;
     window.getCurrentUser = getCurrentUser;
     window.logoutUser = logoutUser;
     window.saveJamaah = saveJamaah;
